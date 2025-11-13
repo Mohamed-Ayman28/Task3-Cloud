@@ -1,214 +1,263 @@
-
-
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Notifications History</title>
-  <style>
-    body {
-      font-family: system-ui, Segoe UI, Roboto, Arial;
-      margin: 24px;
-      background: #fafafa;
-    }
-    h1 {
-      color: #333;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 16px;
-      background: white;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
-    }
-    th, td {
-      padding: 8px 10px;
-      border: 1px solid #ddd;
-      text-align: left;
-      vertical-align: top;
-    }
-    th {
-      background: #f2f2f2;
-    }
-    button {
-      background-color: #007bff;
-      color: white;
-      border: none;
-      padding: 10px 16px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 15px;
-    }
-    button:hover {
-      background-color: #0056b3;
-    }
-    .controls {
-      margin-bottom: 16px;
-    }
-    .small {
-      font-size: 0.9rem;
-      color: #666;
-    }
-    pre {
-      white-space: pre-wrap;
-      word-break: break-word;
-      font-size: 13px;
-    }
-  </style>
-</head>
-<body>
-  <h1>📩 Notifications History</h1>
-
-  <div class="controls">
-    <button id="ask-perm">Request Notification Permission & Register</button>
-    <p class="small">Click to enable push notifications for this browser and register the token.</p>
-  </div>
-
-  <table id="notifications-table">
-    <thead>
-      <tr>
-        <th>Timestamp</th>
-        <th>Title</th>
-        <th>Body</th>
-        <th>Data Payload</th>
-        <th>Raw Notification</th>
-      </tr>
-    </thead>
-    <tbody></tbody>
-  </table>
-
-  <!-- Firebase Libraries (v8 compat for service worker support) -->
-  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
-
-  <script>
-    // ✅ Your Firebase configuration
-    const firebaseConfig = {
-      apiKey: "AIzaSyCHH4D6tnUkhLGzlfbK1PTLSe61NdUdtZc",
-      authDomain: "task3-cloud.firebaseapp.com",
-      projectId: "task3-cloud",
-      storageBucket: "task3-cloud.firebasestorage.app",
-      messagingSenderId: "191498454905",
-      appId: "1:191498454905:web:13d230ecb2eb07f4d391a8",
-      measurementId: "G-BH0TR6T77C"
-    };
-
-    // Initialize Firebase
-    firebase.initializeApp(firebaseConfig);
-    const messaging = firebase.messaging();
-    const db = firebase.firestore();
-
-    // Register service worker
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/firebase-messaging-sw.js')
-        .then((registration) => {
-          console.log('Service Worker registered:', registration);
-          messaging.useServiceWorker(registration);
-        })
-        .catch((err) => console.error('Service Worker registration failed', err));
-    }
-
-    // Request permission and get FCM token
-    async function requestPermissionAndGetToken() {
-      try {
-        const permission = await Notification.requestPermission();
-        if (permission !== 'granted') {
-          alert('Permission not granted for notifications');
-          return;
-        }
-       const token = await getToken(messaging, {
-  vapidKey: "BPgYvdqtkxo2pZz0K4bv5Z7XcQuem3RErb4MOdXGAdPfYU_6L7G8j2r49SKXniWEqqZqdeU0EFhm_Nfbw51Ubgo"
-});
-        console.log('FCM token:', token);
-
-        // Save the token (optional, for targeting users)
-        await db.collection('fcmTokens').doc(token).set({
-          createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-
-        alert('Token registered — ready to receive notifications!');
-      } catch (error) {
-        console.error(error);
-        alert('Error obtaining token — see console.');
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>📩 Firebase Notifications History</title>
+    <style>
+      body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        margin: 0;
+        padding: 24px;
+        background: linear-gradient(135deg, #f5f7fa, #c3cfe2);
+        min-height: 100vh;
+        color: #333;
       }
-    }
 
-    document.getElementById('ask-perm').addEventListener('click', requestPermissionAndGetToken);
+      h1 {
+        text-align: center;
+        font-size: 2rem;
+        margin-bottom: 24px;
+        color: #1f3c88;
+      }
 
-    // Save received message to Firestore
-    async function saveMessageToFirestore(payload) {
-      const doc = {
-        timestamp: firebase.firestore.FieldValue.serverTimestamp(),
-        dataPayload: payload.data || {},
-        notificationPayload: payload.notification || {},
-        raw: payload
+      .controls {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin-bottom: 32px;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .controls button {
+        background: linear-gradient(90deg, #6a11cb, #2575fc);
+        color: white;
+        border: none;
+        padding: 12px 24px;
+        border-radius: 50px;
+        font-size: 16px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      }
+
+      .controls button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(0,0,0,0.2);
+      }
+
+      .controls .small {
+        font-size: 0.9rem;
+        color: #444;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 6px 18px rgba(0,0,0,0.1);
+        background: white;
+      }
+
+      th {
+        background: #2575fc;
+        color: white;
+        text-align: left;
+        padding: 12px 15px;
+        font-size: 0.95rem;
+      }
+
+      td {
+        padding: 12px 15px;
+        font-size: 0.9rem;
+        vertical-align: top;
+        border-bottom: 1px solid #f0f0f0;
+      }
+
+      tr:hover {
+        background-color: #f0f4ff;
+      }
+
+      pre {
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-size: 12px;
+        margin: 0;
+        color: #555;
+      }
+
+   
+      @media (max-width: 900px) {
+        table, thead, tbody, th, td, tr {
+          display: block;
+        }
+
+        th {
+          position: sticky;
+          top: 0;
+          background: #2575fc;
+          color: white;
+        }
+
+        tr {
+          margin-bottom: 16px;
+          border-radius: 12px;
+          overflow: hidden;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+
+        td {
+          display: flex;
+          justify-content: space-between;
+          padding: 8px 12px;
+          border: none;
+          border-bottom: 1px solid #eee;
+        }
+
+        td::before {
+          content: attr(data-label);
+          font-weight: bold;
+          flex: 0 0 120px;
+          color: #333;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>📩 Notifications History</h1>
+
+    <div class="controls">
+      <button id="ask-perm">Enable Notifications & Register</button>
+      <p class="small">Click to enable push notifications and register your device token.</p>
+    </div>
+
+    <table id="notifications-table">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Title</th>
+          <th>Body</th>
+          <th>Data Payload</th>
+          <th>Notification Payload</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.10/firebase-app.js";
+      import { getMessaging, getToken, onMessage } from "https://www.gstatic.com/firebasejs/9.6.10/firebase-messaging.js";
+      import { getFirestore, collection, addDoc, doc, setDoc, getDocs, orderBy, query, limit } from "https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore.js";
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyCHH4D6tnUkhLGzlfbK1PTLSe61NdUdtZc",
+        authDomain: "task3-cloud.firebaseapp.com",
+        projectId: "task3-cloud",
+        storageBucket: "task3-cloud.firebasestorage.app",
+        messagingSenderId: "191498454905",
+        appId: "1:191498454905:web:13d230ecb2eb07f4d391a8",
+        measurementId: "G-BH0TR6T77C",
       };
-      try {
-        await db.collection('notifications').add(doc);
-        console.log('Saved notification to Firestore');
-      } catch (err) {
-        console.error('Error saving notification', err);
+
+      const app = initializeApp(firebaseConfig);
+      const messaging = getMessaging(app);
+      const db = getFirestore(app);
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/firebase-messaging-sw.js").then(registration => {
+          console.log("Service Worker registered:", registration);
+        }).catch(err => console.error("Service Worker registration failed:", err));
       }
-    }
 
-    // Handle foreground messages
-    messaging.onMessage((payload) => {
-      console.log('Message received (foreground): ', payload);
-      saveMessageToFirestore(payload);
-      fetchAndRender();
-    });
-
-    // Fetch and display notifications
-    async function fetchAndRender() {
-      const tbody = document.querySelector('#notifications-table tbody');
-      tbody.innerHTML = '<tr><td colspan="5">Loading…</td></tr>';
-      try {
-        const snapshot = await db.collection('notifications').orderBy('timestamp', 'desc').limit(50).get();
-        if (snapshot.empty) {
-          tbody.innerHTML = '<tr><td colspan="5">No notifications yet</td></tr>';
-          return;
+      async function requestPermissionAndGetToken() {
+        try {
+          const permission = await Notification.requestPermission();
+          if (permission !== "granted") {
+            alert("Permission not granted for notifications");
+            return;
+          }
+          const token = await getToken(messaging, { vapidKey: "BPgYvdqtkxo2pZz0K4bv5Z7XcQuem3RErb4MOdXGAdPfYU_6L7G8j2r49SKXniWEqqZqdeU0EFhm_Nfbw51Ubgo" });
+          console.log("✅ FCM token:", token);
+          await setDoc(doc(db, "fcmTokens", token), { createdAt: new Date() });
+          alert("Token registered — ready to receive notifications!");
+        } catch (error) {
+          console.error("Error obtaining token:", error);
+          alert("Error obtaining token — see console.");
         }
-        const rows = [];
-        snapshot.forEach(doc => {
-          const d = doc.data();
-          const ts = d.timestamp ? new Date(d.timestamp.seconds * 1000).toLocaleString() : '—';
-          const title = d.notificationPayload?.title || '';
-          const body = d.notificationPayload?.body || '';
-          const dataJson = JSON.stringify(d.dataPayload, null, 2);
-          const rawJson = JSON.stringify(d.raw, null, 2);
-          rows.push(`
-            <tr>
-              <td>${ts}</td>
-              <td>${escapeHtml(title)}</td>
-              <td>${escapeHtml(body)}</td>
-              <td><pre>${escapeHtml(dataJson)}</pre></td>
-              <td><pre>${escapeHtml(rawJson)}</pre></td>
-            </tr>
-          `);
-        });
-        tbody.innerHTML = rows.join('');
-      } catch (err) {
-        console.error('Error fetching notifications', err);
-        tbody.innerHTML = '<tr><td colspan="5">Error loading notifications</td></tr>';
       }
-    }
 
-    // Escape HTML
-    function escapeHtml(str) {
-      if (!str && str !== 0) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/\"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-    }
+      document.getElementById("ask-perm").addEventListener("click", requestPermissionAndGetToken);
 
-    // Auto-refresh table
-    window.addEventListener('load', fetchAndRender);
-    setInterval(fetchAndRender, 30000);
-  </script>
-</body>
+      async function saveMessageToFirestore(payload) {
+        try {
+          await addDoc(collection(db, "notifications"), {
+            timestamp: new Date(),
+            dataPayload: payload.data || {},
+            notificationPayload: payload.notification || {},
+            raw: payload,
+          });
+          fetchAndRender();
+        } catch (err) {
+          console.error("Error saving notification:", err);
+        }
+      }
+
+      onMessage(messaging, (payload) => {
+        console.log("📬 Message received (foreground):", payload);
+        saveMessageToFirestore(payload);
+      });
+
+      async function fetchAndRender() {
+        const tbody = document.querySelector("#notifications-table tbody");
+        tbody.innerHTML = "<tr><td colspan='5'>Loading notifications...</td></tr>";
+        try {
+          const q = query(collection(db, "notifications"), orderBy("timestamp", "desc"), limit(50));
+          const querySnapshot = await getDocs(q);
+          if (querySnapshot.empty) {
+            tbody.innerHTML = "<tr><td colspan='5'>No notifications yet</td></tr>";
+            return;
+          }
+          const rows = [];
+          querySnapshot.forEach(docSnap => {
+            const d = docSnap.data();
+            const ts = d.timestamp ? new Date(d.timestamp.seconds * 1000).toLocaleString() : new Date().toLocaleString();
+            const title = d.notificationPayload?.title || "";
+            const body = d.notificationPayload?.body || "";
+            const dataJson = JSON.stringify(d.dataPayload, null, 2);
+            const rawJson = JSON.stringify(d.raw, null, 2);
+            rows.push(`
+              <tr>
+                <td data-label="Timestamp">${ts}</td>
+                <td data-label="Title">${escapeHtml(title)}</td>
+                <td data-label="Body">${escapeHtml(body)}</td>
+                <td data-label="Data Payload"><pre>${escapeHtml(dataJson)}</pre></td>
+                <td data-label="Notification Payload"><pre>${escapeHtml(rawJson)}</pre></td>
+              </tr>
+            `);
+          });
+          tbody.innerHTML = rows.join("");
+        } catch (err) {
+          console.error("Error fetching notifications:", err);
+          tbody.innerHTML = "<tr><td colspan='5'>Error loading notifications</td></tr>";
+        }
+      }
+
+      function escapeHtml(str) {
+        if (!str && str !== 0) return "";
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/\"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+
+      window.addEventListener("load", fetchAndRender);
+      setInterval(fetchAndRender, 30000);
+    </script>
+  </body>
 </html>
